@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A small grid of rounded squares: the app's home screen of site tiles. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37,36 h12 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-12 a4,4 0 0 1 4,-4 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M59,36 h12 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-12 a4,4 0 0 1 4,-4 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37,58 h12 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-12 a4,4 0 0 1 4,-4 Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:pathData="M60.5,59.5 h9 a4,4 0 0 1 4,4 v9 a4,4 0 0 1 -4,4 h-9 a4,4 0 0 1 -4,-4 v-9 a4,4 0 0 1 4,-4 Z" />
+</vector>
