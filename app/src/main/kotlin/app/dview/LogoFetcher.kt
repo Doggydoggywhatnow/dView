@@ -52,12 +52,24 @@ class LogoFetcher(private val context: Context) {
         var best: Bitmap? = null
         for (candidate in candidates.take(MAX_ATTEMPTS)) {
             val bitmap = runCatching { download(candidate.url, MAX_ICON_BYTES) }.getOrNull()?.let {
-                BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)
+                decodeScaled(it.bytes)
             } ?: continue
             if (minOf(bitmap.width, bitmap.height) >= GOOD_SIZE) return bitmap
             if (best == null || bitmap.width > best.width) best = bitmap
         }
         return best
+    }
+
+    /** Decodes an image, shrinking very large ones while decoding so they can't exhaust memory. */
+    private fun decodeScaled(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_DECODE_PX) sample *= 2
+        return runCatching {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        }.getOrNull()
     }
 
     private class Downloaded(val bytes: ByteArray, val finalUrl: String)
@@ -104,6 +116,7 @@ class LogoFetcher(private val context: Context) {
         const val MAX_REDIRECTS = 5
         const val MAX_ATTEMPTS = 6
         const val GOOD_SIZE = 96
+        const val MAX_DECODE_PX = 512
         const val MAX_PAGE_BYTES = 768 * 1024
         const val MAX_MANIFEST_BYTES = 256 * 1024
         const val MAX_ICON_BYTES = 2 * 1024 * 1024

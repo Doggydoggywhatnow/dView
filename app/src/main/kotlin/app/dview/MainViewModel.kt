@@ -50,9 +50,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _adding.value = true
         viewModelScope.launch {
-            val info = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runCatching { fetcher.fetch(url!!) }.getOrNull() }
-            val name = typedName.trim().ifEmpty { info?.name ?: SiteUrls.fallbackName(url!!) }
-            val site = store.add(name, url!!)
+            val info = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runCatching { fetcher.fetch(url) }.getOrNull() }
+            val name = typedName.trim().ifEmpty { info?.name ?: SiteUrls.fallbackName(url) }
+            val site = store.add(name, url)
             if (site != null) {
                 info?.logo?.let { store.saveIcon(site.id, it) }
                 retriedThisSession += site.id
