@@ -48,4 +48,12 @@ class SiteStoreTest {
         assertFalse(store.iconFile(site.id).exists())
         assertTrue(store.sites.value.isEmpty())
     }
+
+    @Test
+    fun keepsExtraDomains() {
+        val store = newStore()
+        val site = store.add("Bank", "https://mybank.com/")!!
+        store.setExtraDomains(site.id, listOf("Login.BankProvider.com", "login.bankprovider.com", "pay.example.net"))
+        assertEquals(listOf("login.bankprovider.com", "pay.example.net"), newStore().get(site.id)!!.extraDomains)
+    }
 }

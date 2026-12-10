@@ -35,10 +35,11 @@ class MainActivity : ComponentActivity() {
                     } else {
                         SiteViewer(
                             site = open,
-                            siteUrls = sites.map { it.url },
+                            sites = sites,
                             iconFile = vm.store::iconFile,
                             onClose = { openId = null },
                             onPageIcon = { vm.onPageIcon(open.id, it) },
+                            onBlocked = { vm.onBlocked(open.id, it) },
                         )
                     }
                 }

@@ -22,9 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.dview.AddResult
 import app.dview.MainViewModel
 import app.dview.Site
+import app.dview.SiteStore
 import app.dview.SiteUrls
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -171,6 +175,78 @@ fun HomeScreen(vm: MainViewModel, onOpen: (Site) -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** Other domains this site needs, such as a sign-in or payment page on another address. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExtraDomainsSection(vm: MainViewModel, site: Site) {
+    val recentlyBlocked by vm.recentlyBlocked.collectAsStateWithLifecycle()
+    var input by rememberSaveable(site.id) { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun add(text: String) {
+        error = when (vm.addExtraDomain(site.id, text)) {
+            AddResult.Added -> { input = ""; null }
+            AddResult.InvalidAddress -> "That doesn't look like a domain."
+            AddResult.AlreadySaved -> "That's already allowed."
+            AddResult.Full -> "A site can have at most ${SiteStore.MAX_EXTRA_DOMAINS} extra domains."
+        }
+    }
+
+    Text("Also allow", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Other addresses this site needs, like its sign-in page. Pages the site sends you to by itself are " +
+            "already allowed while you use it.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    site.extraDomains.forEach { host ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(host, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.removeExtraDomain(site.id, host) }) {
+                Icon(Icons.Filled.Close, contentDescription = "Stop allowing $host")
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it; error = null },
+            placeholder = { Text("login.example.com") },
+            singleLine = true,
+            isError = error != null,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Done,
+                autoCorrectEnabled = false,
+            ),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { add(input) }),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { add(input) }, enabled = input.isNotBlank()) { Text("Add") }
+    }
+    if (error != null) {
+        Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+    val suggestions = recentlyBlocked[site.id].orEmpty().filter { it !in site.extraDomains }
+    if (suggestions.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Recently blocked here — tap to allow:",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            suggestions.forEach { host ->
+                AssistChip(
+                    onClick = { add(host) },
+                    label = { Text(host) },
+                    leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+            }
+        }
     }
 }
 
@@ -318,6 +394,8 @@ private fun EditSiteDialog(
                     Spacer(Modifier.padding(start = 8.dp))
                     Text(if (refreshing) "Getting logo…" else "Get logo again")
                 }
+                Spacer(Modifier.height(8.dp))
+                ExtraDomainsSection(vm, site)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { confirmRemove = true }) {

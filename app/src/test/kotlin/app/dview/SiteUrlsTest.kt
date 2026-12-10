@@ -53,9 +53,9 @@ class SiteUrlsTest {
     @Test
     fun onlySavedSitesAreAllowed() {
         val sites = listOf("https://www.metrotransit.org/", "https://weather.gov/")
-        assertEquals(NavDecision.Allow, SiteUrls.decide("https://metrotransit.org/routes", sites))
-        assertEquals(NavDecision.Allow, SiteUrls.decide("https://maps.metrotransit.org/", sites))
-        assertEquals(NavDecision.Allow, SiteUrls.decide("https://forecast.weather.gov/x", sites))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://metrotransit.org/routes", sites))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://maps.metrotransit.org/", sites))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://forecast.weather.gov/x", sites))
         assertEquals(NavDecision.Block, SiteUrls.decide("https://www.google.com/search?q=x", sites))
         assertEquals(NavDecision.Block, SiteUrls.decide("https://evilmetrotransit.org/", sites))
         assertEquals(NavDecision.Block, SiteUrls.decide("https://metrotransit.org.evil.com/", sites))
@@ -63,13 +63,13 @@ class SiteUrlsTest {
         assertEquals(NavDecision.Block, SiteUrls.decide("market://details?id=x", sites))
         assertEquals(NavDecision.Block, SiteUrls.decide("data:text/html,hi", sites))
         assertEquals(NavDecision.Block, SiteUrls.decide("file:///etc/hosts", sites))
-        assertEquals(NavDecision.Allow, SiteUrls.decide("about:blank", sites))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("about:blank", sites))
     }
 
     @Test
     fun sharedHostingDoesNotAllowNeighbours() {
         val sites = listOf("https://alice.github.io/")
-        assertEquals(NavDecision.Allow, SiteUrls.decide("https://alice.github.io/page", sites))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://alice.github.io/page", sites))
         assertEquals(NavDecision.Block, SiteUrls.decide("https://bob.github.io/", sites))
     }
 
@@ -97,5 +97,46 @@ class SiteUrlsTest {
     fun fallbackNameUsesTheSiteLabel() {
         assertEquals("Metrotransit", SiteUrls.fallbackName("https://www.metrotransit.org/"))
         assertEquals("Tfl", SiteUrls.fallbackName("https://tfl.gov.uk/"))
+    }
+
+    @Test
+    fun theSiteMaySendYouElsewhereButTappedLinksMayNot() {
+        val rules = AllowRules(listOf("https://mybank.com/"))
+        val signIn = "https://login.bankprovider.com/start"
+        assertEquals(NavDecision.Block, SiteUrls.decide(signIn, rules, automatic = false))
+        assertEquals(NavDecision.Allow("login.bankprovider.com"), SiteUrls.decide(signIn, rules, automatic = true))
+        assertEquals(
+            NavDecision.Upgrade("https://pay.example.net/x", "pay.example.net"),
+            SiteUrls.decide("http://pay.example.net/x", rules, automatic = true),
+        )
+        // Even automatically, only web addresses: no app links or files.
+        assertEquals(NavDecision.Block, SiteUrls.decide("intent://x#Intent;end", rules, automatic = true))
+        assertEquals(NavDecision.Block, SiteUrls.decide("file:///sdcard/a", rules, automatic = true))
+        // Already-allowed addresses are not remembered again.
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://www.mybank.com/", rules, automatic = true))
+    }
+
+    @Test
+    fun hostsFromThisVisitStayAllowed() {
+        val rules = AllowRules(listOf("https://mybank.com/"), visitHosts = listOf("login.bankprovider.com"))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://login.bankprovider.com/next", rules))
+        assertEquals(NavDecision.Block, SiteUrls.decide("https://bankprovider.com/", rules))
+    }
+
+    @Test
+    fun extraDomainsAreAllowedWithSubdomains() {
+        val site = Site("1", "Bank", "https://mybank.com/", extraDomains = listOf("bankprovider.com"))
+        val rules = AllowRules.of(listOf(site))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://login.bankprovider.com/", rules))
+        assertEquals(NavDecision.Allow(), SiteUrls.decide("https://bankprovider.com/", rules))
+        assertEquals(NavDecision.Block, SiteUrls.decide("https://notbankprovider.com/", rules))
+    }
+
+    @Test
+    fun normalizeDomainAcceptsHostsUrlsAndWildcards() {
+        assertEquals("login.example.com", SiteUrls.normalizeDomain("login.example.com"))
+        assertEquals("login.example.com", SiteUrls.normalizeDomain("https://Login.Example.com/start?x=1"))
+        assertEquals("example.com", SiteUrls.normalizeDomain("*.example.com"))
+        assertNull(SiteUrls.normalizeDomain("not a domain"))
     }
 }

@@ -14,14 +14,23 @@ Made for **GrapheneOS** (works on Android 11+).
 - Tap **Add site**, type an address (`metrotransit.org`) and optionally a name. dView looks up
   the site's name and logo by itself (web-app manifest icons, apple-touch-icon, or favicon). If it
   can't find a logo, it uses a coloured tile with the site's first letter.
-- **Long-press** a tile to rename it, change its address, move it, get its logo again, or remove it.
+- **Long-press** a tile to rename it, change its address, move it, get its logo again, allow extra
+  domains, or remove it.
 - Works over **Wi-Fi or mobile data**. Plain `http` is always upgraded to `https`.
 
 ### Only your sites open
 
-- Links, redirects and scripts can only go to your saved sites (and their subdomains, so
-  `www.` and `maps.` of the same site work). Any other address is refused with a short message.
-  It is **never** handed to a browser.
+- **Links you tap** can only go to your saved sites (and their subdomains, so `www.` and `maps.`
+  of the same site work) and to the site's **extra domains**. Any other address is refused with a
+  short message. It is **never** handed to a browser.
+- **Pages the site sends you to by itself** (redirects, forms it submits, scripts that move you on
+  without a tap) are allowed, for example a sign-in or payment page on another domain. That domain
+  then stays allowed until you go back to the home screen. While you are on another domain its
+  address is shown under the site's name.
+- **Extra domains:** long-press a site → *Also allow* to let it open other addresses it needs, like
+  `login.bankprovider.com` (subdomains included). Addresses that were just blocked on that site are
+  offered there with one tap.
+- Images, maps, videos and other content that a page embeds from other domains always load.
 - Phone numbers, email addresses and map locations (`tel:`, `mailto:`, `sms:`, `geo:`) open in
   your phone, mail, messages or maps app.
 - No downloads, no file uploads, no camera or microphone, no pop-up windows.

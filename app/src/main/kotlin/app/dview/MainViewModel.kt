@@ -34,6 +34,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Sites whose logo is being downloaded right now. */
     val refreshing: StateFlow<Set<String>> = _refreshing.asStateFlow()
 
+    private val _recentlyBlocked = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    /** Per site: addresses you tapped that were refused, newest first, so they can be allowed later. */
+    val recentlyBlocked: StateFlow<Map<String, List<String>>> = _recentlyBlocked.asStateFlow()
+
     private val retriedThisSession = mutableSetOf<String>()
 
     init {
@@ -77,6 +81,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeSite(id: String) = store.remove(id)
+
+    /** Lets [id]'s site also open [input] (a host such as "login.example.com", with its subdomains). */
+    fun addExtraDomain(id: String, input: String): AddResult {
+        val site = store.get(id) ?: return AddResult.InvalidAddress
+        val host = SiteUrls.normalizeDomain(input) ?: return AddResult.InvalidAddress
+        if (host in site.extraDomains || AllowRules(listOf(site.url)).allows(host)) return AddResult.AlreadySaved
+        if (site.extraDomains.size >= SiteStore.MAX_EXTRA_DOMAINS) return AddResult.Full
+        store.setExtraDomains(id, site.extraDomains + host)
+        _recentlyBlocked.value = _recentlyBlocked.value.mapValues { (_, hosts) -> hosts - host }
+        return AddResult.Added
+    }
+
+    fun removeExtraDomain(id: String, host: String) {
+        val site = store.get(id) ?: return
+        store.setExtraDomains(id, site.extraDomains - host)
+    }
+
+    /** Called by the viewer when it refuses a link you tapped. */
+    fun onBlocked(id: String, host: String) {
+        val current = _recentlyBlocked.value[id].orEmpty()
+        _recentlyBlocked.value = _recentlyBlocked.value + (id to (listOf(host) + (current - host)).take(5))
+    }
 
     fun moveSite(id: String, delta: Int) = store.move(id, delta)
 

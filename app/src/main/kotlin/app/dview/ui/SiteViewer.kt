@@ -69,6 +69,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.dview.AllowRules
 import app.dview.NavDecision
 import app.dview.Site
 import app.dview.SiteUrls
@@ -83,18 +84,23 @@ private class GeoPrompt(val origin: String, val callback: GeolocationPermissions
 @Composable
 fun SiteViewer(
     site: Site,
-    siteUrls: List<String>,
+    sites: List<Site>,
     iconFile: (String) -> File,
     onClose: () -> Unit,
     onPageIcon: (Bitmap) -> Unit,
+    onBlocked: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val currentSiteUrls by rememberUpdatedState(siteUrls)
+    val currentSites by rememberUpdatedState(sites)
+    val currentOnBlocked by rememberUpdatedState(onBlocked)
+    // Hosts the site itself sent you to during this visit (sign-in pages and the like).
+    val visitHosts = remember(site.id) { mutableSetOf<String>() }
     val currentOnClose by rememberUpdatedState(onClose)
     val currentOnPageIcon by rememberUpdatedState(onPageIcon)
 
     var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
+    var otherHost by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var geoPrompt by remember { mutableStateOf<GeoPrompt?>(null) }
     var pendingGeo by remember { mutableStateOf<GeoPrompt?>(null) }
@@ -125,18 +131,29 @@ fun SiteViewer(
                 }
             }
 
+            fun rules() = AllowRules.of(currentSites, visitHosts)
+
             fun refuse(url: String) {
                 val host = SiteUrls.hostOf(url)
-                toast(context, if (host != null) "$host isn't one of your sites." else "dView only opens your saved sites.")
+                if (host != null) {
+                    currentOnBlocked(host)
+                    toast(context, "$host isn't one of your sites. To allow it, long-press ${site.name} on the home screen.", long = true)
+                } else {
+                    toast(context, "dView only opens your saved sites.")
+                }
                 if (!loadedOnce) {
                     problem = "${site.name} tried to send you to ${host ?: "another address"}, which isn't one of your sites."
                 }
             }
 
             /** Returns true when dView took care of the navigation itself (so the WebView must not load it). */
-            fun intercept(url: String): Boolean = when (val decision = SiteUrls.decide(url, currentSiteUrls)) {
-                NavDecision.Allow -> false
-                is NavDecision.Upgrade -> { view.loadUrl(decision.url); true }
+            fun intercept(url: String, automatic: Boolean): Boolean = when (val decision = SiteUrls.decide(url, rules(), automatic)) {
+                is NavDecision.Allow -> { decision.rememberHost?.let(visitHosts::add); false }
+                is NavDecision.Upgrade -> {
+                    decision.rememberHost?.let(visitHosts::add)
+                    view.loadUrl(decision.url)
+                    true
+                }
                 is NavDecision.HandOff -> { handOff(decision.url); true }
                 NavDecision.Block -> { refuse(url); true }
             }
@@ -146,14 +163,26 @@ fun SiteViewer(
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     // Frames inside a page (embedded maps, players) may load freely; only the page itself is limited.
                     if (!request.isForMainFrame) return false
-                    return intercept(request.url.toString())
+                    // Redirects and script navigations without a tap are the site's own doing: they may
+                    // leave the saved sites (sign-in, payment). Links you tap may not.
+                    val automatic = request.isRedirect || !request.hasGesture()
+                    return intercept(request.url.toString(), automatic)
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                    // Second line of defence for loads that skip shouldOverrideUrlLoading (e.g. form posts).
-                    when (val decision = SiteUrls.decide(url, currentSiteUrls)) {
-                        NavDecision.Allow -> problem = null
-                        is NavDecision.Upgrade -> { view.stopLoading(); view.loadUrl(decision.url) }
+                    // Loads that skip shouldOverrideUrlLoading are forms the page submits (sign-in forms
+                    // often post to another domain): treated as the site's own navigation. Anything
+                    // that isn't a web address is still stopped here.
+                    when (val decision = SiteUrls.decide(url, rules(), automatic = true)) {
+                        is NavDecision.Allow -> {
+                            decision.rememberHost?.let(visitHosts::add)
+                            problem = null
+                        }
+                        is NavDecision.Upgrade -> {
+                            decision.rememberHost?.let(visitHosts::add)
+                            view.stopLoading()
+                            view.loadUrl(decision.url)
+                        }
                         else -> {
                             view.stopLoading()
                             refuse(url)
@@ -163,13 +192,14 @@ fun SiteViewer(
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (SiteUrls.decide(url, currentSiteUrls) == NavDecision.Allow && url != "about:blank") loadedOnce = true
+                    if (url.startsWith("https://")) loadedOnce = true
                     canGoBack = view.canGoBack()
                     CookieManager.getInstance().flush()
                 }
 
                 override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                     canGoBack = view.canGoBack()
+                    otherHost = SiteUrls.hostOf(url)?.takeIf { url.startsWith("https://") && !SiteUrls.belongsToSites(url, listOf(site.url)) }
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -247,14 +277,25 @@ fun SiteViewer(
             }
             SiteLogo(site, 28.dp, iconFile)
             Spacer(Modifier.width(10.dp))
-            Text(
-                site.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    site.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // No address bar, so say so when the page is on another domain (e.g. a sign-in page).
+                otherHost?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             IconButton(onClick = { webView?.goBack() }, enabled = canGoBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous page")
             }
@@ -367,6 +408,6 @@ private fun hasLocationPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
-private fun toast(context: Context, text: String) {
-    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+private fun toast(context: Context, text: String, long: Boolean = false) {
+    Toast.makeText(context, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 }

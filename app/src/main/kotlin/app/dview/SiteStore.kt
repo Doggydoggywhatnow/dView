@@ -11,12 +11,17 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-/** One saved website. [iconStamp] is 0 when no logo is stored, and changes whenever it is replaced. */
+/**
+ * One saved website. [iconStamp] is 0 when no logo is stored, and changes whenever it is replaced.
+ * [extraDomains] are other hosts the site needs (for example its sign-in page), allowed with
+ * their subdomains.
+ */
 data class Site(
     val id: String,
     val name: String,
     val url: String,
     val iconStamp: Long = 0L,
+    val extraDomains: List<String> = emptyList(),
 )
 
 /**
@@ -64,6 +69,12 @@ class SiteStore(context: Context) {
         save(list)
     }
 
+    @Synchronized
+    fun setExtraDomains(id: String, domains: List<String>) {
+        val clean = domains.map { it.lowercase() }.distinct().take(MAX_EXTRA_DOMAINS)
+        save(_sites.value.map { if (it.id == id) it.copy(extraDomains = clean) else it })
+    }
+
     fun iconFile(id: String): File = File(iconDir, "$id.png")
 
     /** Stores [bitmap] as the site's logo (scaled to at most 256 px). */
@@ -108,11 +119,16 @@ class SiteStore(context: Context) {
                 val id = o.optString("id").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val url = o.optString("url").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val stamp = o.optLong("iconStamp", 0L)
+                val extra = o.optJSONArray("extra")
+                val extraDomains = if (extra == null) emptyList() else {
+                    (0 until extra.length()).mapNotNull { j -> extra.optString(j).takeIf { it.isNotEmpty() } }
+                }
                 Site(
                     id = id,
                     name = o.optString("name").ifEmpty { SiteUrls.fallbackName(url) },
                     url = url,
                     iconStamp = if (stamp != 0L && iconFile(id).exists()) stamp else 0L,
+                    extraDomains = extraDomains.take(MAX_EXTRA_DOMAINS),
                 )
             }.take(SiteUrls.MAX_SITES)
         }.getOrDefault(emptyList())
@@ -126,14 +142,16 @@ class SiteStore(context: Context) {
                     .put("id", it.id)
                     .put("name", it.name)
                     .put("url", it.url)
-                    .put("iconStamp", it.iconStamp),
+                    .put("iconStamp", it.iconStamp)
+                    .put("extra", JSONArray(it.extraDomains)),
             )
         }
         prefs.edit { putString(KEY, array.toString()) }
         _sites.value = list
     }
 
-    private companion object {
-        const val KEY = "list"
+    companion object {
+        const val MAX_EXTRA_DOMAINS = 10
+        private const val KEY = "list"
     }
 }

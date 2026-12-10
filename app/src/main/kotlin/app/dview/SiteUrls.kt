@@ -5,17 +5,43 @@ import java.net.URI
 
 /** What the viewer does with a page navigation. */
 sealed interface NavDecision {
-    /** One of the saved sites (or a blank page): load it here. */
-    data object Allow : NavDecision
+    /**
+     * Allowed: load it here. [rememberHost] is set when the site itself sent you to a new
+     * address (a redirect, for example to a sign-in page): that host stays allowed for the
+     * rest of this visit.
+     */
+    data class Allow(val rememberHost: String? = null) : NavDecision
 
-    /** A saved site linked over plain http: load the https version instead. */
-    data class Upgrade(val url: String) : NavDecision
+    /** An allowed address linked over plain http: load the https version instead. */
+    data class Upgrade(val url: String, val rememberHost: String? = null) : NavDecision
 
     /** A phone number, email address, text message or map location: hand it to the matching app. */
     data class HandOff(val url: String) : NavDecision
 
-    /** Anything else (other websites, app links, files): not opened at all. */
+    /** Anything else (other websites you tapped, app links, files): not opened at all. */
     data object Block : NavDecision
+}
+
+/**
+ * Which hosts may be shown: the saved sites (with their subdomains), the extra domains added
+ * to them, and the hosts the site itself sent you to during this visit.
+ */
+class AllowRules(
+    siteUrls: Collection<String>,
+    extraDomains: Collection<String> = emptyList(),
+    visitHosts: Collection<String> = emptyList(),
+) {
+    private val domains: Set<String> =
+        siteUrls.mapNotNull { SiteUrls.hostOf(it)?.let(SiteUrls::siteDomain) }.toSet() +
+            extraDomains.map { it.lowercase() } +
+            visitHosts.map { it.lowercase() }
+
+    fun allows(host: String): Boolean = domains.any { host == it || host.endsWith(".$it") }
+
+    companion object {
+        fun of(sites: Collection<Site>, visitHosts: Collection<String> = emptyList()) =
+            AllowRules(sites.map { it.url }, sites.flatMap { it.extraDomains }, visitHosts)
+    }
 }
 
 /** Pure address rules, kept free of Android classes so they can be unit tested. */
@@ -108,22 +134,43 @@ object SiteUrls {
     }
 
     /** True when [url] belongs to one of the saved site addresses. */
-    fun belongsToSites(url: String, siteUrls: Collection<String>): Boolean {
-        val host = hostOf(url) ?: return false
-        val domains = siteUrls.mapNotNull { hostOf(it)?.let(::siteDomain) }
-        return domains.any { host == it || host.endsWith(".$it") }
-    }
+    fun belongsToSites(url: String, siteUrls: Collection<String>): Boolean =
+        hostOf(url)?.let { AllowRules(siteUrls).allows(it) } ?: false
 
-    /** Decides what happens when a page tries to navigate (link, redirect, script) to [url]. */
-    fun decide(url: String, siteUrls: Collection<String>): NavDecision {
+    /**
+     * Decides what happens when a page tries to navigate to [url]. [automatic] is true when
+     * the site itself started it (a redirect, a script, a form it submits) rather than you
+     * tapping a link: the site may take you to any https address then, so sign-in and
+     * payment pages on other domains work.
+     */
+    fun decide(url: String, rules: AllowRules, automatic: Boolean = false): NavDecision {
         val scheme = schemeOf(url) ?: return NavDecision.Block
         return when (scheme) {
-            "https" -> if (belongsToSites(url, siteUrls)) NavDecision.Allow else NavDecision.Block
-            "http" -> if (belongsToSites(url, siteUrls)) NavDecision.Upgrade("https" + url.substring(4)) else NavDecision.Block
-            "about" -> if (url.equals("about:blank", ignoreCase = true)) NavDecision.Allow else NavDecision.Block
+            "https", "http" -> {
+                val host = hostOf(url)?.takeIf(::isValidHost) ?: return NavDecision.Block
+                val remember = when {
+                    rules.allows(host) -> null
+                    automatic -> host
+                    else -> return NavDecision.Block
+                }
+                if (scheme == "http") NavDecision.Upgrade("https" + url.substring(4), remember)
+                else NavDecision.Allow(remember)
+            }
+            "about" -> if (url.equals("about:blank", ignoreCase = true)) NavDecision.Allow() else NavDecision.Block
             in HAND_OFF_SCHEMES -> NavDecision.HandOff(url)
             else -> NavDecision.Block
         }
+    }
+
+    fun decide(url: String, siteUrls: Collection<String>): NavDecision = decide(url, AllowRules(siteUrls))
+
+    /**
+     * Turns what someone typed as an extra domain ("login.example.com", "*.example.com",
+     * "https://login.example.com/start") into a bare host, or null if it isn't one.
+     */
+    fun normalizeDomain(input: String): String? {
+        val text = input.trim().removePrefix("*.").removePrefix(".")
+        return normalize(text)?.let(::hostOf)
     }
 
     /** A short default name for a site when the page offers none: "metrotransit.org" gives "Metrotransit". */
