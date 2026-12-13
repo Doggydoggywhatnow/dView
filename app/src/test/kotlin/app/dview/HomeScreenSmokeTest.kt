@@ -11,7 +11,12 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class HomeScreenSmokeTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val resetStore = object : org.junit.rules.ExternalResource() {
+        override fun before() = SiteStore.resetForTests()
+    }
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test

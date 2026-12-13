@@ -38,20 +38,37 @@ Made for **GrapheneOS** (works on Android 11+).
   Android asks for the permission. **⋮ → Sign out of all sites** removes cookies, site data and
   location permissions.
 
+## Opening links from other apps
+
+dView can be your phone's **default app for links**, so a link in a message or another app still
+opens, without a full browser and its endless searching.
+
+- Turn it on with **⋮ → Make dView the default for links** (or Settings → Apps → Default apps →
+  Browser app → dView). You can also **Share** a link to *Open in dView*.
+- A link opens on its own screen with **no address bar and no search**. Links you tap stay on that
+  link's site (and your saved sites); pages the site sends you to by itself work, as for saved sites.
+  Back, or ✕, returns you to the app you came from.
+- A link to one of your saved sites opens with that site's name, logo and extra domains.
+- Only `https` web links open (`http` is upgraded). Local network addresses, files and app links don't.
+- Don't want this? **⋮ → Open links from other apps** switches it off, and dView is a plain app again.
+
 ## GrapheneOS and dBrowse
 
-dView renders pages with Android's **system WebView**. On GrapheneOS that is **Vanadium's WebView**
-(`app.vanadium.webview`), not the Vanadium browser app. So dView fits with
+dView renders pages with Android's **system WebView**, which on GrapheneOS is **Vanadium's WebView**
+(`app.vanadium.webview`), built into the OS. It does **not** use the Vanadium browser app and bundles
+no browser engine of its own. That fits with
 [dBrowse](https://github.com/Doggydoggywhatnow/dBrowse):
 
 - You can remove or disable the **Vanadium browser** (`app.vanadium.browser`) with dBrowse and
-  dView keeps working, because it only needs the WebView. dBrowse never removes the WebView.
-- dView declares **no http/https link handler**, so it is not a browser: dBrowse does not list it,
-  and Android never offers it for opening links from other apps. CI checks this on every build.
+  dView keeps working, because it only needs the WebView. dBrowse never removes or disables the
+  active WebView provider.
+- While link opening is on, dView counts as a browser, so **dBrowse lists it** in its browser list.
+  Leave it there (don't remove it) if you want links to keep opening. Switching link opening off
+  (⋮ menu) takes dView off dBrowse's list.
 
 ## Privacy
 
-- Permissions: `INTERNET` (to load your sites) and location (only used if you allow a site).
+- Permissions: `INTERNET` (to load your sites and opened links) and location (only used if you allow a site).
 - No analytics, ads, accounts or tracking. The WebView's metrics reporting is turned off.
 - Third-party cookies are blocked, and mixed (http-in-https) content is never loaded.
 - Your saved sites and logos live in app-private storage, excluded from all backups and device

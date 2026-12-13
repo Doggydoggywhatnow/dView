@@ -41,13 +41,13 @@ jobs:
           DVIEW_KEY_PASSWORD: ${{ secrets.DVIEW_KEY_PASSWORD }}
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 
-      # dView must never register as a browser: no http(s) VIEW intent filter, so dBrowse
-      # does not list it and Android never offers it for opening links.
-      - name: Verify the APK is not a browser
+      # Only the link screen (LinkActivity) may handle web links; the home screen never does.
+      - name: Verify exactly one web-link handler
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          if "$BT/aapt2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/release/app-release.apk | grep -q 'android.intent.action.VIEW'; then
-            echo "VIEW intent filter found - dView must not register as a browser" >&2
+          COUNT=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/release/app-release.apk | grep -c 'android.intent.action.VIEW' || true)
+          if [ "$COUNT" != "1" ]; then
+            echo "Expected exactly one VIEW intent filter (LinkActivity), found $COUNT" >&2
             exit 1
           fi
 

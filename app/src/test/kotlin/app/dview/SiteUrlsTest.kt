@@ -139,4 +139,27 @@ class SiteUrlsTest {
         assertEquals("example.com", SiteUrls.normalizeDomain("*.example.com"))
         assertNull(SiteUrls.normalizeDomain("not a domain"))
     }
+
+    @Test
+    fun incomingLinksMustBeWebLinks() {
+        assertEquals("https://example.com/a?b=1#c", SiteUrls.incomingLink("https://example.com/a?b=1#c"))
+        assertEquals("https://example.com/a", SiteUrls.incomingLink("http://example.com/a"))
+        assertNull(SiteUrls.incomingLink("example.com"))
+        assertNull(SiteUrls.incomingLink("http://192.168.1.1/admin"))
+        assertNull(SiteUrls.incomingLink("file:///sdcard/x.html"))
+        assertNull(SiteUrls.incomingLink("intent://x#Intent;end"))
+        assertNull(SiteUrls.incomingLink(null))
+    }
+
+    @Test
+    fun findsTheLinkInSharedText() {
+        assertEquals("https://example.com/story", SiteUrls.linkFromText("Look at this: https://example.com/story."))
+        assertEquals("https://example.com/a", SiteUrls.linkFromText("(see http://example.com/a)"))
+        assertNull(SiteUrls.linkFromText("no link here"))
+    }
+
+    @Test
+    fun displayHostDropsWww() {
+        assertEquals("theguardian.com", SiteUrls.displayHost("https://www.theguardian.com/x"))
+    }
 }

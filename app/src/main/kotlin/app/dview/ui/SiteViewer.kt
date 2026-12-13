@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -89,12 +90,14 @@ fun SiteViewer(
     onClose: () -> Unit,
     onPageIcon: (Bitmap) -> Unit,
     onBlocked: (String) -> Unit,
+    startUrl: String = site.url,
+    linkMode: Boolean = false,
 ) {
     val context = LocalContext.current
     val currentSites by rememberUpdatedState(sites)
     val currentOnBlocked by rememberUpdatedState(onBlocked)
     // Hosts the site itself sent you to during this visit (sign-in pages and the like).
-    val visitHosts = remember(site.id) { mutableSetOf<String>() }
+    val visitHosts = remember(site.id, startUrl) { mutableSetOf<String>() }
     val currentOnClose by rememberUpdatedState(onClose)
     val currentOnPageIcon by rememberUpdatedState(onPageIcon)
 
@@ -111,7 +114,7 @@ fun SiteViewer(
         pendingGeo = null
     }
 
-    val webView: WebView? = remember(site.id) {
+    val webView: WebView? = remember(site.id, startUrl) {
         runCatching { WebView(context) }.getOrNull()?.also { view ->
             var loadedOnce = false
 
@@ -131,13 +134,17 @@ fun SiteViewer(
                 }
             }
 
-            fun rules() = AllowRules.of(currentSites, visitHosts)
+            // The site being shown is always allowed, also when it is a link opened from another app.
+            fun rules() = AllowRules.of(currentSites + site, visitHosts)
+            fun isSaved() = currentSites.any { it.id == site.id }
 
             fun refuse(url: String) {
                 val host = SiteUrls.hostOf(url)
-                if (host != null) {
+                if (host != null && isSaved()) {
                     currentOnBlocked(host)
                     toast(context, "$host isn't one of your sites. To allow it, long-press ${site.name} on the home screen.", long = true)
+                } else if (host != null) {
+                    toast(context, "dView only opens the link you were sent, not $host.", long = true)
                 } else {
                     toast(context, "dView only opens your saved sites.")
                 }
@@ -243,7 +250,7 @@ fun SiteViewer(
             view.setDownloadListener { _, _, _, _, _ ->
                 toast(context, "dView doesn't download files.")
             }
-            view.loadUrl(site.url)
+            view.loadUrl(startUrl)
         }
     }
 
@@ -273,7 +280,11 @@ fun SiteViewer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Home, contentDescription = "Back to your sites")
+                if (linkMode) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close")
+                } else {
+                    Icon(Icons.Filled.Home, contentDescription = "Back to your sites")
+                }
             }
             SiteLogo(site, 28.dp, iconFile)
             Spacer(Modifier.width(10.dp))
@@ -328,8 +339,8 @@ fun SiteViewer(
                 problem?.let { text ->
                     Message(
                         text = text,
-                        primary = "Try again" to { problem = null; webView.loadUrl(site.url) },
-                        secondary = "Home" to onClose,
+                        primary = "Try again" to { problem = null; webView.loadUrl(startUrl) },
+                        secondary = (if (linkMode) "Close" else "Home") to onClose,
                     )
                 }
             }

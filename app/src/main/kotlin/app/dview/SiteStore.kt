@@ -153,5 +153,18 @@ class SiteStore(context: Context) {
     companion object {
         const val MAX_EXTRA_DOMAINS = 10
         private const val KEY = "list"
+
+        @Volatile private var instance: SiteStore? = null
+
+        /** The one store the whole app shares, so the home screen and the link screen stay in step. */
+        /** Tests only: forget the shared store so the next [get] reads storage again. */
+        internal fun resetForTests() {
+            instance = null
+        }
+
+        fun get(context: Context): SiteStore =
+            instance ?: synchronized(this) {
+                instance ?: SiteStore(context.applicationContext).also { instance = it }
+            }
     }
 }

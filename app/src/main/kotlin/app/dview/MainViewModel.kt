@@ -1,6 +1,10 @@
 package app.dview
 
 import android.app.Application
+import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -21,7 +25,7 @@ sealed interface AddResult {
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    val store = SiteStore(app)
+    val store = SiteStore.get(app)
     private val fetcher = LogoFetcher(app)
 
     val sites: StateFlow<List<Site>> = store.sites
@@ -38,7 +42,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Per site: addresses you tapped that were refused, newest first, so they can be allowed later. */
     val recentlyBlocked: StateFlow<Map<String, List<String>>> = _recentlyBlocked.asStateFlow()
 
-    private val retriedThisSession = mutableSetOf<String>()
+
 
     init {
         retryMissingLogos()
@@ -142,7 +146,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun sameSite(a: String, b: String) = a.trimEnd('/') == b.trimEnd('/')
 
+    private val linkComponent = ComponentName(app, LinkActivity::class.java)
+
+    /** Whether other apps can open links in dView (the link screen is switched on). */
+    fun linkHandlingEnabled(): Boolean =
+        getApplication<Application>().packageManager.getComponentEnabledSetting(linkComponent) !=
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+
+    /**
+     * Turns link opening on or off. Off makes dView a plain app again: Android stops offering it
+     * for links, and dBrowse stops listing it as a browser.
+     */
+    fun setLinkHandling(enabled: Boolean) {
+        getApplication<Application>().packageManager.setComponentEnabledSetting(
+            linkComponent,
+            if (enabled) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+    }
+
+    /** True when dView is the phone's default app for links. */
+    fun isDefaultForLinks(): Boolean = runCatching {
+        val roles = getApplication<Application>().getSystemService(RoleManager::class.java)
+        roles != null && roles.isRoleAvailable(RoleManager.ROLE_BROWSER) && roles.isRoleHeld(RoleManager.ROLE_BROWSER)
+    }.getOrDefault(false)
+
+    /** Android's "make dView the default for links?" dialog, or null if this phone has none. */
+    fun defaultForLinksRequest(): Intent? = runCatching {
+        val roles = getApplication<Application>().getSystemService(RoleManager::class.java)
+        if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
+            roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER)
+        } else null
+    }.getOrNull()
+
     private companion object {
         const val LOOKUP_TIMEOUT_MS = 25_000L
+
+        // Shared by the home screen and the link screen, so a missing logo is fetched once per app start.
+        val retriedThisSession: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
     }
 }

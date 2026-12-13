@@ -173,6 +173,29 @@ object SiteUrls {
         return normalize(text)?.let(::hostOf)
     }
 
+    /**
+     * A link another app asked dView to open (a tap in a message, or shared text), as an https
+     * address; null when it isn't a website link dView can show.
+     */
+    fun incomingLink(raw: String?): String? {
+        val text = raw?.trim() ?: return null
+        val lower = text.lowercase()
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) return null
+        return normalize(text)
+    }
+
+    private val URL_IN_TEXT = Regex("https?://[^\\s<>\"']+", RegexOption.IGNORE_CASE)
+
+    /** The first web link in shared text ("Look at this: https://example.com/a."). */
+    fun linkFromText(text: String?): String? {
+        val match = text?.let { URL_IN_TEXT.find(it) }?.value ?: return null
+        return incomingLink(match.trimEnd('.', ',', ')', '!', '?', ';', ':', ']'))
+    }
+
+    /** A short name for a link's site: "www.theguardian.com" gives "theguardian.com". */
+    fun displayHost(url: String): String =
+        hostOf(url)?.removePrefix("www.") ?: url
+
     /** A short default name for a site when the page offers none: "metrotransit.org" gives "Metrotransit". */
     fun fallbackName(url: String): String {
         val host = hostOf(url) ?: return url

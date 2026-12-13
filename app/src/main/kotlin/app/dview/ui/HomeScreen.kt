@@ -1,5 +1,11 @@
 package app.dview.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -68,6 +76,21 @@ fun HomeScreen(vm: MainViewModel, onOpen: (Site) -> Unit) {
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    var linksEnabled by remember { mutableStateOf(vm.linkHandlingEnabled()) }
+    var isDefault by remember { mutableStateOf(vm.isDefaultForLinks()) }
+    val context = LocalContext.current
+    val defaultRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        isDefault = vm.isDefaultForLinks()
+    }
+    fun askToBeDefault() {
+        val request = vm.defaultForLinksRequest()
+        try {
+            if (request != null) defaultRequest.launch(request)
+            else context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "Choose dView in Settings → Apps → Default apps → Browser app.", Toast.LENGTH_LONG).show()
+        }
+    }
     var confirmClear by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -82,10 +105,29 @@ fun HomeScreen(vm: MainViewModel, onOpen: (Site) -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Box {
-                IconButton(onClick = { showMenu = true }) {
+                IconButton(onClick = {
+                    linksEnabled = vm.linkHandlingEnabled()
+                    isDefault = vm.isDefaultForLinks()
+                    showMenu = true
+                }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "More options")
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Open links from other apps") },
+                        trailingIcon = { Checkbox(checked = linksEnabled, onCheckedChange = null) },
+                        onClick = {
+                            vm.setLinkHandling(!linksEnabled)
+                            linksEnabled = vm.linkHandlingEnabled()
+                            isDefault = vm.isDefaultForLinks()
+                        },
+                    )
+                    if (linksEnabled && !isDefault) {
+                        DropdownMenuItem(
+                            text = { Text("Make dView the default for links") },
+                            onClick = { showMenu = false; askToBeDefault() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Sign out of all sites") },
                         onClick = { showMenu = false; confirmClear = true },

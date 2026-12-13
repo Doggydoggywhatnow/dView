@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Needed to load your saved sites over Wi-Fi or mobile data. -->
+    <!-- Needed to load your saved sites and opened links over Wi-Fi or mobile data. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
@@ -12,10 +12,11 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!--
-        dView is deliberately NOT a browser: it declares no http/https VIEW intent filter, so
-        Android never offers it to open links, and dBrowse does not list it as a browser.
         Pages are rendered by the system WebView (on GrapheneOS: Vanadium's WebView,
         app.vanadium.webview), which keeps working after the Vanadium browser app is removed.
+        LinkActivity lets dView open links from other apps and be chosen as the default app for
+        links. It can be switched off in the app (menu > Open links from other apps), which makes
+        dView a plain app again that dBrowse does not list as a browser.
     -->
     <application
         android:allowBackup="false"
@@ -42,6 +43,31 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Opens a single link handed over by another app. Runs in its own task, like a browser. -->
+        <activity
+            android:name=".LinkActivity"
+            android:exported="true"
+            android:label="@string/link_label"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.dview.links"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density">
+            <!-- Web links (no host restriction: this is what makes dView eligible as the default link app). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <!-- "Share" a link to dView. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
     </application>
