@@ -5,7 +5,10 @@ browser on the phone. Pick the few sites you need, like your local transit timet
 weather, and dView shows just those. Everything else on the web stays out of reach, which
 helps cut down on screen time.
 
-Made for **GrapheneOS** (works on Android 11+).
+Made for **GrapheneOS** (works on Android 11+). Current version: **1.2.0**.
+
+For desktop Linux there is a sibling project, [dFox](https://github.com/Doggydoggywhatnow/dFox):
+the same idea with up to 10 sites, built on Waterfox.
 
 ## How it works
 
@@ -80,6 +83,9 @@ Download `dView.apk` from the [`apk/`](apk/) folder (or the **dView-apk** artifa
 [Build](../../actions) run) and open it on your phone. Allow installing from that app when Android
 asks.
 
+Newer versions install over older ones and keep your saved sites, as long as both are signed with
+the same key.
+
 > The APK in `apk/` is signed with a debug key. If you later install a build signed with a
 > different key (for example your own release key), uninstall the old one first. Your saved sites
 > are not kept when you do that.
@@ -111,8 +117,18 @@ install over the previous version.
 ### Tests
 
 `./gradlew :app:testDebugUnitTest` runs unit tests for the address rules (what may open, what is
-refused), logo and name parsing, site storage, and a headless Robolectric test of the home screen.
+refused, extra domains, pages a site sends you to), incoming links and shared text, logo and name
+parsing, site storage, and headless Robolectric tests of the home screen and the link screen.
 Pages themselves can only be checked on a real device or emulator.
+
+## Versions
+
+- **1.2.0**: open links from other apps and from **Share**; can be the default app for links;
+  links to saved sites open with that site's settings; link opening can be switched off.
+- **1.1.0**: pages a site sends you to by itself (sign-in, payment) are allowed for the visit;
+  per-site **extra domains**, with recently blocked addresses offered in one tap.
+- **1.0.0**: home screen of up to 5 sites with their logos; add, edit, reorder and remove sites;
+  pages limited to your saved sites; location prompts; sign out of all sites.
 
 ## License
 
