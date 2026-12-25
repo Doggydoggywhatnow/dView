@@ -5,7 +5,7 @@ browser on the phone. Pick the few sites you need, like your local transit timet
 weather, and dView shows just those. Everything else on the web stays out of reach, which
 helps cut down on screen time.
 
-Made for **GrapheneOS** (works on Android 11+). Current version: **1.2.0**.
+Made for **GrapheneOS** (works on Android 11+). Current version: **1.2.1**.
 
 For desktop Linux there is a sibling project, [dFox](https://github.com/Doggydoggywhatnow/dFox):
 the same idea with up to 10 sites, built on Waterfox.
@@ -89,6 +89,9 @@ the same key.
 > The APK in `apk/` is signed with a debug key. If you later install a build signed with a
 > different key (for example your own release key), uninstall the old one first. Your saved sites
 > are not kept when you do that.
+>
+> **Updating from 1.2.0 or older:** the 1.2.1 APK is signed with a different debug key, so uninstall
+> the old dView first and add your sites again.
 
 ## Building
 
@@ -123,6 +126,8 @@ Pages themselves can only be checked on a real device or emulator.
 
 ## Versions
 
+- **1.2.1**: fixes maps and other content sized to the screen height not showing, such as the bus
+  route maps on hta.org.
 - **1.2.0**: open links from other apps and from **Share**; can be the default app for links;
   links to saved sites open with that site's settings; link opening can be switched off.
 - **1.1.0**: pages a site sends you to by itself (sign-in, payment) are allowed for the visit;
