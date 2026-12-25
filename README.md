@@ -89,6 +89,9 @@ the same key.
 > The APK in `apk/` is signed with a debug key. If you later install a build signed with a
 > different key (for example your own release key), uninstall the old one first. Your saved sites
 > are not kept when you do that.
+>
+> **Updating from 1.2.0 or older:** the 1.2.1 APK is signed with a different debug key, so uninstall
+> the old dView first and add your sites again.
 
 ## Building
 
