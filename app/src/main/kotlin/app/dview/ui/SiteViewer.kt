@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
@@ -165,6 +166,9 @@ fun SiteViewer(
                 NavDecision.Block -> { refuse(url); true }
             }
 
+            // Compose would add the view as WRAP_CONTENT, and a WebView with that height tells pages the
+            // screen is 0 high: anything sized in vh (such as the route maps on hta.org) disappears.
+            view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             configure(view)
             view.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
